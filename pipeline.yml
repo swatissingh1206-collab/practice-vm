@@ -1,146 +1,22 @@
-# Azure DevOps YAML pipeline to validate, plan, and deploy the dev Linux VM.
-#
-# Prerequisites in Azure DevOps:
-#   1. Install the official Microsoft "Terraform" marketplace extension (TerraformInstaller@1, TerraformTask@5).
-#   2. Create an Azure Resource Manager service connection (Workload Identity Federation recommended).
-#   3. Create a Storage Account + container for Terraform remote state, and add `backend "azurerm" {}`
-#      inside the `terraform { ... }` block of `environment/dev/providers.tf`.
-#   4. Add secret pipeline variable `VM_ADMIN_PASSWORD` (or a linked Variable Group) and remove
-#      `admin_passwords` from `environment/dev/terraform.tfvars` so `TF_VAR_admin_passwords` takes effect.
-#   5. (Optional) Create an ADO Environment named `dev` with manual Approvals & Checks before Apply.
-
-trigger:
-  branches:
-    include:
-      - main
-  paths:
-    include:
-      - environment/dev/**
-      - modules/**
-      - pipeline.yml
-
-pr:
-  branches:
-    include:
-      - main
-  paths:
-    include:
-      - environment/dev/**
-      - modules/**
-      - pipeline.yml
-
-pool:
-  vmImage: 'ubuntu-latest'
-
-variables:
-  workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
-  terraformVersion: '1.9.8'
-  serviceConnection: 'nextops-azure-connection'
-
-  # Remote backend (Azure Storage Account)
-  backendResourceGroupName: 'nextops-rg'
-  backendStorageAccountName: 'nextopsaccstorage'
-  backendContainerName: 'tfstate'
-  backendKey: 'dev.practice-vm.tfstate'
+pool : swati-pc-agent
 
 stages:
-  - stage: ValidateAndPlan
-    displayName: 'Terraform Validate & Plan (dev)'
-    jobs:
-      - job: Plan
-        displayName: 'Init, Format, Validate & Plan'
-        steps:
-          - checkout: self
+- stage: 
+  jobs:
+  - job:
+    steps:
+    - task: TerraformInstaller@1
+      inputs:
+        terraformVersion: 'latest'
 
-          - task: TerraformInstaller@1
-            displayName: 'Install Terraform $(terraformVersion)'
-            inputs:
-              terraformVersion: '$(terraformVersion)'
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+        backendServiceArm: 'nextops-azure-connection'
+        backendAzureRmStorageAccountName: 'nextopsaccstorage'
+        backendAzureRmContainerName: 'nextopscontainer'
+        backendAzureRmKey: 'devtfstate'
 
-          - script: terraform fmt -check -recursive
-            displayName: 'Check Terraform Formatting'
-            workingDirectory: '$(System.DefaultWorkingDirectory)'
-
-          - task: TerraformTask@5
-            displayName: 'Terraform Init'
-            inputs:
-              provider: 'azurerm'
-              command: 'init'
-              workingDirectory: '$(workingDirectory)'
-              backendServiceArm: '$(serviceConnection)'
-              backendAzureRmResourceGroupName: '$(backendResourceGroupName)'
-              backendAzureRmStorageAccountName: '$(backendStorageAccountName)'
-              backendAzureRmContainerName: '$(backendContainerName)'
-              backendAzureRmKey: '$(backendKey)'
-
-          - task: TerraformTask@5
-            displayName: 'Terraform Validate'
-            inputs:
-              provider: 'azurerm'
-              command: 'validate'
-              workingDirectory: '$(workingDirectory)'
-
-          - task: TerraformTask@5
-            displayName: 'Terraform Plan'
-            inputs:
-              provider: 'azurerm'
-              command: 'plan'
-              workingDirectory: '$(workingDirectory)'
-              environmentServiceNameAzureRM: '$(serviceConnection)'
-              commandOptions: '-input=false -out=$(Build.ArtifactStagingDirectory)/tfplan'
-            env:
-              # Define VM_ADMIN_PASSWORD as a secret variable in ADO UI or a Variable Group.
-              TF_VAR_admin_passwords: '{"linux_vm_01":"$(VM_ADMIN_PASSWORD)"}'
-
-          - task: PublishPipelineArtifact@1
-            displayName: 'Publish Terraform Plan Artifact'
-            # Note: saved tfplan files contain sensitive values; restrict pipeline/artifact access
-            # and prefer Azure Key Vault for passwords in production.
-            inputs:
-              targetPath: '$(Build.ArtifactStagingDirectory)/tfplan'
-              artifact: 'tfplan'
-              publishLocation: 'pipeline'
-
-  - stage: Apply
-    displayName: 'Terraform Apply (dev)'
-    dependsOn: ValidateAndPlan
-    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
-    jobs:
-      - deployment: DeployDevVM
-        displayName: 'Apply Terraform to dev'
-        environment: 'dev'
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - checkout: self
-
-                - download: current
-                  artifact: 'tfplan'
-                  displayName: 'Download Terraform Plan Artifact'
-
-                - task: TerraformInstaller@1
-                  displayName: 'Install Terraform $(terraformVersion)'
-                  inputs:
-                    terraformVersion: '$(terraformVersion)'
-
-                - task: TerraformTask@5
-                  displayName: 'Terraform Init'
-                  inputs:
-                    provider: 'azurerm'
-                    command: 'init'
-                    workingDirectory: '$(workingDirectory)'
-                    backendServiceArm: '$(serviceConnection)'
-                    backendAzureRmResourceGroupName: '$(backendResourceGroupName)'
-                    backendAzureRmStorageAccountName: '$(backendStorageAccountName)'
-                    backendAzureRmContainerName: '$(backendContainerName)'
-                    backendAzureRmKey: '$(backendKey)'
-
-                - task: TerraformTask@5
-                  displayName: 'Terraform Apply'
-                  inputs:
-                    provider: 'azurerm'
-                    command: 'apply'
-                    workingDirectory: '$(workingDirectory)'
-                    environmentServiceNameAzureRM: '$(serviceConnection)'
-                    commandOptions: '"$(Pipeline.Workspace)/tfplan/tfplan"'
+        
