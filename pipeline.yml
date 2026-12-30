@@ -35,11 +35,11 @@ pool:
 variables:
   workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
   terraformVersion: '1.9.8'
-  serviceConnection: 'YOUR_AZURE_SERVICE_CONNECTION'
+  serviceConnection: 'nextops-azure-connection'
 
   # Remote backend (Azure Storage Account)
-  backendResourceGroupName: 'YOUR_TFSTATE_RG'
-  backendStorageAccountName: 'YOUR_TFSTATE_STORAGE_ACCOUNT'
+  backendResourceGroupName: 'nextops-rg'
+  backendStorageAccountName: 'nextopsaccstorage'
   backendContainerName: 'tfstate'
   backendKey: 'dev.practice-vm.tfstate'
 
