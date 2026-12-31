@@ -75,3 +75,38 @@ variable "admin_passwords" {
   type        = map(string)
   sensitive   = true
 }
+
+variable "app_service_plan_name" {
+  description = "Name of the Azure App Service Plan."
+  type        = string
+  default     = "asp-practice-dev-01"
+}
+
+variable "web_app_name" {
+  description = "Globally unique name of the Azure Linux Web App."
+  type        = string
+  default     = "app-practice-dev-01"
+}
+
+variable "postgres_server_name" {
+  description = "Globally unique name of the Azure PostgreSQL Flexible Server."
+  type        = string
+  default     = "psql-practice-dev-01"
+}
+
+variable "postgres_db_name" {
+  description = "Name of the PostgreSQL database."
+  type        = string
+  default     = "appdb"
+}
+
+variable "db_admin_username" {
+  description = "PostgreSQL administrator username."
+  type        = string
+}
+
+variable "db_admin_password" {
+  description = "PostgreSQL administrator password."
+  type        = string
+  sensitive   = true
+}

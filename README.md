@@ -142,24 +142,27 @@ terraform destroy -var-file="dev.secret.tfvars"
 
 ---
 
-## 🤖 Azure DevOps CI/CD (`pipeline.yml`)
+## 🤖 Azure DevOps CI/CD
 
-The pipeline triggers on **pushes and PRs to `main`** when changes touch `environment/dev/**`, `modules/**`, or `pipeline.yml`:
+### Separate CI & CD Pipelines
+- **CI ([azure-pipelines-ci.yml](azure-pipelines-ci.yml))**: Triggers on push to `main` and `feature/*`. Runs `terraform fmt -check`, `terraform validate`, `npm ci`, `npm test`, and publishes `app-drop` (`app.zip`).
+- **CD ([azure-pipelines-cd.yml](azure-pipelines-cd.yml))**: Triggers after CI succeeds on `main`. Runs `terraform init` (using existing remote state `nextopsaccstorage/tfstate`), `terraform plan`, waits for **manual approval** on the `dev` Environment, runs `terraform apply`, deploys `app.zip` to Azure Linux App Service, and verifies `/health`.
 
-1. **🔍 Stage 1 — `ValidateAndPlan`**
-   - Installs Terraform `1.9.8`
-   - Runs `terraform fmt -check -recursive`, `init`, `validate`, and `plan -out=tfplan`
-   - Publishes `tfplan` as a pipeline artifact
-2. **🚀 Stage 2 — `Apply`** *(pushes to `main` only)*
-   - Targets the Azure DevOps `dev` Environment (supports manual approval gates ✅)
-   - Downloads and applies the exact saved `tfplan` using `TerraformTask@5`
+### Legacy Single Pipeline
+- [pipeline.yml](pipeline.yml) is kept for reference.
 
-### Pipeline Setup Checklist
-- [ ] Install the official Microsoft **Terraform** marketplace extension in Azure DevOps
-- [ ] Create an Azure Resource Manager service connection (**Workload Identity Federation** recommended)
-- [ ] Create an Azure Storage Account + `tfstate` container and add `backend "azurerm" {}` inside `environment/dev/providers.tf`
-- [ ] Update placeholder variables in [pipeline.yml](pipeline.yml) (`serviceConnection`, `backendResourceGroupName`, `backendStorageAccountName`)
-- [ ] Store `VM_ADMIN_PASSWORD` as a **secret variable** in ADO and remove `admin_passwords` from `environment/dev/terraform.tfvars`
+### Required Secret Variables in Azure DevOps
+Configure these in **Pipelines → Variables** (mark secrets) or a Variable Group before running CD:
+- `VM_ADMIN_PASSWORD`
+- `DATABASE_ADMIN_USERNAME` (`[ADD_DATABASE_USERNAME]`)
+- `DATABASE_ADMIN_PASSWORD` (`[ADD_DATABASE_PASSWORD]`)
+- Replace `[ADD_SERVICE_CONNECTION_NAME]` in `azure-pipelines-cd.yml` with your service connection (e.g. `nextops-azure-connection`).
+
+### App Service + PostgreSQL (DEV)
+- **App Service Plan**: `azurerm_service_plan` (`Linux`, `B1`) in [environment/dev/app_service.tf](environment/dev/app_service.tf)
+- **Web App**: `azurerm_linux_web_app` (`NODE|20-lts`) connected via `DATABASE_URL` app setting
+- **Database**: `azurerm_postgresql_flexible_server` (`v16`, `B_Standard_B1ms`) + `appdb` + `AllowAzureServices` firewall rule in [environment/dev/postgres.tf](environment/dev/postgres.tf)
+- **App**: Simple Node.js + Express + PostgreSQL CRUD app in [app/](app/) (`GET /health`, `GET/POST/PUT/DELETE /api/items`)
 
 ---
 

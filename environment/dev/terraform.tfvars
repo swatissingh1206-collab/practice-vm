@@ -55,3 +55,11 @@ virtual_machines = {
 admin_passwords = {
   linux_vm_01 = "P@ssw0rd123!"
 }
+
+# App Service & PostgreSQL (replace placeholders or pass via TF_VAR_* / *.secret.tfvars)
+app_service_plan_name = "asp-practice-dev-01"
+web_app_name          = "app-practice-dev-01"
+postgres_server_name  = "psql-practice-dev-01"
+postgres_db_name      = "appdb"
+db_admin_username     = "[ADD_DATABASE_USERNAME]"
+db_admin_password     = "[ADD_DATABASE_PASSWORD]"
