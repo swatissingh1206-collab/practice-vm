@@ -26,7 +26,7 @@ stages:
         command: 'validate'
         workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
     - task: TerraformTask@5
-      displayName: Terraform Plan
+      displayName: TerraformPlan
       inputs:
         provider: 'azurerm'
         command: 'plan'
@@ -34,8 +34,8 @@ stages:
         workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
 
     - task: TerraformTask@5
-      displayName: Terraform Apply
-      condition: TerraformPlan
+      displayName: TerraformApply
+      condition: succeeded()
       inputs:
         provider: 'azurerm'
         command: 'apply'
