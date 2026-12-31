@@ -43,15 +43,15 @@ virtual_machines = {
     vm_size          = "Standard_B1s"
     admin_username   = "azureuser"
     os_disk_type     = "StandardSSD_LRS"
-    create_public_ip = false # Best practice: keep false unless public SSH is required
+    create_public_ip = false
+
     tags = {
       Role = "app"
     }
   }
 }
 
-# admin_passwords is intentionally omitted here so Azure DevOps can inject it
-# via TF_VAR_admin_passwords (secret variable VM_ADMIN_PASSWORD).
-# For local runs, put admin_passwords in a gitignored dev.secret.tfvars file and run:
-#   terraform plan -var-file="dev.secret.tfvars"
-# Azure requires 12-72 chars with at least 3 of: uppercase, lowercase, digit, special char.
+# Separate root-level variable
+admin_passwords = {
+  linux_vm_01 = "P@ssw0rd123!"
+}

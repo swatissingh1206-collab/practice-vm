@@ -1,13 +1,15 @@
 terraform {
-  required_version = ">= 1.5.0"
-
-  backend "azurerm" {}
-
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+  }
+  backend "azurerm" {
+    resource_group_name  = "nextops-rg"
+    storage_account_name = "nextopsaccstorage"
+    container_name       = "nextopscontainer"
+    key                  = "devtfstate"
   }
 }
 
