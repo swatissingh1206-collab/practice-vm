@@ -51,7 +51,7 @@ variable "virtual_machines" {
     name             = string
     rg_key           = string
     subnet_key       = string
-    vm_size          = optional(string, "Standard_B1s")
+    vm_size          = optional(string, "Standard_B2ats_v2")
     admin_username   = string
     os_disk_type     = optional(string, "StandardSSD_LRS")
     create_public_ip = optional(bool, false)
