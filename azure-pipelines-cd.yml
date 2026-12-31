@@ -1,0 +1,158 @@
+# Azure DevOps CD Pipeline
+# Downloads CI artifact, plans Terraform against existing remote state, waits for manual approval
+# on the `dev` Environment, applies infrastructure, deploys the app, and verifies the URL.
+
+trigger: none
+
+resources:
+  pipelines:
+    - pipeline: ciPipeline
+      source: 'practice-vm-ci' # Set this to your CI pipeline name in Azure DevOps
+      trigger:
+        branches:
+          include:
+            - main
+
+pool:
+  name: 'swati-pc-agent'
+
+variables:
+  terraformVersion: '1.9.8'
+  tfWorkingDir: '$(System.DefaultWorkingDirectory)/environment/dev'
+
+  # Azure DevOps Service Connection (handles auth automatically)
+  serviceConnection: 'nextops-azure-connection'
+
+  # Existing Remote Backend (unchanged)
+  backendResourceGroupName: 'nextops-rg'
+  backendStorageAccountName: 'nextopsaccstorage'
+  backendContainerName: 'tfstate'
+  backendKey: 'dev.practice-vm.tfstate'
+
+stages:
+  - stage: Plan
+    displayName: 'Terraform Plan (DEV)'
+    jobs:
+      - job: TerraformPlan
+        displayName: 'Init & Plan Infrastructure'
+        steps:
+          - checkout: self
+
+          - download: ciPipeline
+            artifact: 'app-drop'
+            displayName: 'Download CI App Artifact'
+
+          - task: TerraformInstaller@1
+            displayName: 'Install Terraform $(terraformVersion)'
+            inputs:
+              terraformVersion: '$(terraformVersion)'
+
+          - task: TerraformTask@5
+            displayName: 'Terraform Init (Remote Backend)'
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              workingDirectory: '$(tfWorkingDir)'
+              backendServiceArm: '$(serviceConnection)'
+              backendAzureRmResourceGroupName: '$(backendResourceGroupName)'
+              backendAzureRmStorageAccountName: '$(backendStorageAccountName)'
+              backendAzureRmContainerName: '$(backendContainerName)'
+              backendAzureRmKey: '$(backendKey)'
+
+          - task: TerraformTask@5
+            displayName: 'Terraform Plan'
+            inputs:
+              provider: 'azurerm'
+              command: 'plan'
+              workingDirectory: '$(tfWorkingDir)'
+              environmentServiceNameAzureRM: '$(serviceConnection)'
+              commandOptions: '-input=false -out=$(Build.ArtifactStagingDirectory)/tfplan'
+            env:
+              # Define VM_ADMIN_PASSWORD, DATABASE_ADMIN_USERNAME, DATABASE_ADMIN_PASSWORD
+              # as secret variables in Azure DevOps.
+              TF_VAR_admin_passwords: '{"linux_vm_01":"$(VM_ADMIN_PASSWORD)"}'
+              TF_VAR_db_admin_username: '$(DATABASE_ADMIN_USERNAME)'
+              TF_VAR_db_admin_password: '$(DATABASE_ADMIN_PASSWORD)'
+
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish Terraform Plan'
+            inputs:
+              targetPath: '$(Build.ArtifactStagingDirectory)/tfplan'
+              artifact: 'tfplan'
+              publishLocation: 'pipeline'
+
+  - stage: Deploy
+    displayName: 'Approve & Deploy to DEV'
+    dependsOn: Plan
+    condition: succeeded()
+    jobs:
+      - deployment: DeployDev
+        displayName: 'Apply Terraform & Deploy App'
+        # Configure Manual Approval on the `dev` Environment in ADO UI (Pipelines -> Environments -> dev)
+        environment: 'dev'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - download: ciPipeline
+                  artifact: 'app-drop'
+                  displayName: 'Download CI App Artifact'
+
+                - download: current
+                  artifact: 'tfplan'
+                  displayName: 'Download Terraform Plan'
+
+                - task: TerraformInstaller@1
+                  displayName: 'Install Terraform $(terraformVersion)'
+                  inputs:
+                    terraformVersion: '$(terraformVersion)'
+
+                - task: TerraformTask@5
+                  displayName: 'Terraform Init (Remote Backend)'
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'init'
+                    workingDirectory: '$(tfWorkingDir)'
+                    backendServiceArm: '$(serviceConnection)'
+                    backendAzureRmResourceGroupName: '$(backendResourceGroupName)'
+                    backendAzureRmStorageAccountName: '$(backendStorageAccountName)'
+                    backendAzureRmContainerName: '$(backendContainerName)'
+                    backendAzureRmKey: '$(backendKey)'
+
+                - task: TerraformTask@5
+                  displayName: 'Terraform Apply'
+                  inputs:
+                    provider: 'azurerm'
+                    command: 'apply'
+                    workingDirectory: '$(tfWorkingDir)'
+                    environmentServiceNameAzureRM: '$(serviceConnection)'
+                    commandOptions: '"$(Pipeline.Workspace)/tfplan/tfplan"'
+
+                - task: AzureCLI@2
+                  displayName: 'Read Terraform Outputs'
+                  inputs:
+                    azureSubscription: '$(serviceConnection)'
+                    scriptType: 'bash'
+                    scriptLocation: 'inlineScript'
+                    inlineScript: |
+                      cd "$(tfWorkingDir)"
+                      APP_NAME=$(terraform output -raw app_service_name)
+                      APP_URL=$(terraform output -raw app_service_url)
+                      echo "##vso[task.setvariable variable=APP_SERVICE_NAME]$APP_NAME"
+                      echo "##vso[task.setvariable variable=APP_SERVICE_URL]$APP_URL"
+
+                - task: AzureWebApp@1
+                  displayName: 'Deploy App to Azure App Service'
+                  inputs:
+                    azureSubscription: '$(serviceConnection)'
+                    appType: 'webAppLinux'
+                    appName: '$(APP_SERVICE_NAME)'
+                    package: '$(Pipeline.Workspace)/ciPipeline/app-drop/app.zip'
+                    runtimeStack: 'NODE|20-lts'
+
+                - script: |
+                    echo "Verifying $(APP_SERVICE_URL)/health"
+                    curl -fsS --retry 5 --retry-delay 10 "$(APP_SERVICE_URL)/health"
+                  displayName: 'Verify App Service Health Endpoint'

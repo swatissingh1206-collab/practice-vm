@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azure Practice App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+    form { display: flex; gap: 8px; margin-bottom: 16px; }
+    input[type="text"] { flex: 1; padding: 8px; }
+    button { padding: 8px 12px; cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
+    .done { text-decoration: line-through; color: #777; }
+  </style>
+</head>
+<body>
+  <h1>Tasks (Azure App Service + PostgreSQL)</h1>
+  <form id="add-form">
+    <input id="title-input" type="text" placeholder="Add a new task..." required />
+    <button type="submit">Add</button>
+  </form>
+  <ul id="items-list"></ul>
+
+  <script>
+    async function loadItems() {
+      const res = await fetch('/api/items');
+      const items = await res.json();
+      const list = document.getElementById('items-list');
+      list.innerHTML = '';
+      items.forEach((item) => {
+        const li = document.createElement('li');
+        const span = document.createElement('span');
+        span.textContent = item.title;
+        if (item.done) span.className = 'done';
+        span.style.cursor = 'pointer';
+        span.onclick = async () => {
+          await fetch('/api/items/' + item.id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ done: !item.done })
+          });
+          loadItems();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = async () => {
+          await fetch('/api/items/' + item.id, { method: 'DELETE' });
+          loadItems();
+        };
+
+        li.appendChild(span);
+        li.appendChild(delBtn);
+        list.appendChild(li);
+      });
+    }
+
+    document.getElementById('add-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('title-input');
+      await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: input.value })
+      });
+      input.value = '';
+      loadItems();
+    };
+
+    loadItems();
+  </script>
+</body>
+</html>

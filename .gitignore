@@ -20,3 +20,10 @@ terraform.rc
 # Local secret tfvars (keep example/non-secret files explicitly tracked if desired)
 *.secret.tfvars
 *.auto.tfvars.json
+
+# Node.js / App artifacts
+app/node_modules/
+app/*.zip
+.env
+.env.*
+!.env.example

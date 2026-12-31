@@ -1,0 +1,78 @@
+# Azure DevOps CI Pipeline
+# Triggers on push to feature/* and main branches.
+# Validates Terraform and builds/tests the Node.js application, then publishes build artifacts.
+
+trigger:
+  branches:
+    include:
+      - main
+      - feature/*
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  name: 'swati-pc-agent'
+
+variables:
+  terraformVersion: '1.9.8'
+  nodeVersion: '20.x'
+  tfWorkingDir: '$(System.DefaultWorkingDirectory)/environment/dev'
+  appWorkingDir: '$(System.DefaultWorkingDirectory)/app'
+  # Reference placeholder for repository configuration in ADO
+  githubRepo: '[ADD_GITHUB_REPOSITORY]'
+
+stages:
+  - stage: CI
+    displayName: 'Validate Terraform & Build App'
+    jobs:
+      - job: ValidateAndBuild
+        displayName: 'Terraform Check + App Build & Test'
+        steps:
+          - checkout: self
+
+          - task: TerraformInstaller@1
+            displayName: 'Install Terraform $(terraformVersion)'
+            inputs:
+              terraformVersion: '$(terraformVersion)'
+
+          - script: terraform fmt -check -recursive
+            displayName: 'Terraform Format Check'
+            workingDirectory: '$(System.DefaultWorkingDirectory)'
+
+          - script: |
+              terraform init -backend=false
+              terraform validate
+            displayName: 'Terraform Validate (DEV)'
+            workingDirectory: '$(tfWorkingDir)'
+
+          - task: NodeTool@0
+            displayName: 'Install Node.js $(nodeVersion)'
+            inputs:
+              versionSpec: '$(nodeVersion)'
+
+          - script: npm ci
+            displayName: 'Install App Dependencies'
+            workingDirectory: '$(appWorkingDir)'
+
+          - script: npm test
+            displayName: 'Run App Tests'
+            workingDirectory: '$(appWorkingDir)'
+
+          - task: ArchiveFiles@2
+            displayName: 'Package App Artifact'
+            inputs:
+              rootFolderOrFile: '$(appWorkingDir)'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/app.zip'
+              replaceExistingArchive: true
+
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish Build Artifact'
+            inputs:
+              targetPath: '$(Build.ArtifactStagingDirectory)/app.zip'
+              artifact: 'app-drop'
+              publishLocation: 'pipeline'
