@@ -10,8 +10,8 @@ common_tags = {
 
 resource_groups = {
   qat_rg = {
-    name     = "rg-practice-qat-centralindia"
-    location = "Central India"
+    name     = "rg-practice-qat-eastasia"
+    location = "East Asia"
     tags = {
       Tier = "platform"
     }

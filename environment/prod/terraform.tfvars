@@ -10,8 +10,8 @@ common_tags = {
 
 resource_groups = {
   prod_rg = {
-    name     = "rg-practice-prod-centralindia"
-    location = "Central India"
+    name     = "rg-practice-prod-eastasia"
+    location = "East Asia"
     tags = {
       Tier = "platform"
     }

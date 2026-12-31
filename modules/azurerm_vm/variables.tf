@@ -5,7 +5,7 @@ variable "virtual_machines" {
     resource_group_name = string
     location            = string
     subnet_id           = string
-    vm_size             = optional(string, "Standard_B1s")
+    vm_size             = optional(string, "Standard_B2ats_v2")
     admin_username      = string
     os_disk_type        = optional(string, "StandardSSD_LRS")
     create_public_ip    = optional(bool, false)

@@ -87,11 +87,11 @@ practice-vm/
 
 | Setting | 🧪 `dev` | 🔬 `qat` | 🏢 `prod` |
 | :--- | :--- | :--- | :--- |
-| **Resource Group** | `rg-practice-dev-centralindia` | `rg-practice-qat-centralindia` | `rg-practice-prod-centralindia` |
+| **Resource Group** | `rg-practice-dev-eastasia` | `rg-practice-qat-eastasia` | `rg-practice-prod-eastasia` |
 | **VNet / CIDR** | `vnet-practice-dev-01` (`10.0.0.0/16`) | `vnet-practice-qat-01` (`10.1.0.0/16`) | `vnet-practice-prod-01` (`10.2.0.0/16`) |
 | **Subnet / CIDR** | `snet-app-01` (`10.0.1.0/24`) | `snet-app-01` (`10.1.1.0/24`) | `snet-app-01` (`10.2.1.0/24`) |
 | **VM Name** | `vm-linux-dev-01` | `vm-linux-qat-01` | `vm-linux-prod-01` |
-| **VM Size** | `Standard_B1s` | `Standard_B2s` | `Standard_D2s_v3` |
+| **VM Size** | `Standard_B2ats_v2` | `Standard_B2s` | `Standard_D2s_v3` |
 | **OS Disk Type** | `StandardSSD_LRS` | `StandardSSD_LRS` | `Premium_LRS` |
 | **OS Image** | Ubuntu 22.04 LTS Gen2 | Ubuntu 22.04 LTS Gen2 | Ubuntu 22.04 LTS Gen2 |
 | **Public IP** | `false` 🔒 | `false` 🔒 | `false` 🔒 |
