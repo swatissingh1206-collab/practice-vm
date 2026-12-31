@@ -20,14 +20,24 @@ stages:
         backendAzureRmKey: 'devtfstate'
 
     - task: TerraformTask@5
+      displayName: TerraformValidate
       inputs:
         provider: 'azurerm'
         command: 'validate'
         workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
     - task: TerraformTask@5
+      displayName: Terraform Plan
       inputs:
         provider: 'azurerm'
         command: 'plan'
         environmentServiceNameAzureRM: 'nextops-azure-connection'
         workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
 
+    - task: TerraformTask@5
+      displayName: Terraform Apply
+      condition: TerraformPlan
+      inputs:
+        provider: 'azurerm'
+        command: 'apply'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environment/dev'
+        environmentServiceNameAzureRM: 'nextops-azure-connection'
