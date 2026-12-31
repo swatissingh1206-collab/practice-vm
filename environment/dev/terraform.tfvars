@@ -10,8 +10,8 @@ common_tags = {
 
 resource_groups = {
   dev_rg = {
-    name     = "rg-practice-dev-centralindia"
-    location = "Central India"
+    name     = "rg-practice-dev-japanwest"
+    location = "Japan West"
     tags = {
       Tier = "platform"
     }
